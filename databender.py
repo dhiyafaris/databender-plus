@@ -26,12 +26,12 @@ from core.processor import apply_effects
 
 class databender:
     def __init__(self, root):
-        self.version = "v2.0.0"
+        self.version = "v1.3.5"
         self.repo_url = "dhiyafaris/databender-plus"
         self.update_queue = queue.Queue()
 
         self.root = root
-        self.root.title(f"databender plus {self.version}")
+        self.root.title("databender plus")
 
         self.root.minsize(550, 750)
         self.root.geometry("550x750")
