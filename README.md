@@ -27,7 +27,7 @@ The Releases page linked below has this fork's version, and the app checks this 
 macOS might flag this application as an unrecognized or dangerous file. To open the app safely, follow these steps:
 > 1. Open **System Settings**.
 > 2. Go to **Privacy & Security**.
-> 3. Scroll down to the security section, locate the app (**databender-plus**), and click **Open Anyway**.
+> 3. Scroll down to the security section, locate the app (**databender plus**), and click **Open Anyway**.
 
 > [!IMPORTANT]
 > **Note for Windows Users:**  
