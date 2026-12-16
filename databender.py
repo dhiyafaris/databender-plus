@@ -24,6 +24,7 @@ import queue
 
 from core.filters import *
 from core.processor import apply_effects
+from core.presets import BUILT_IN, load_presets, save_presets, random_settings
 
 class databender:
     def __init__(self, root):
@@ -43,7 +44,48 @@ class databender:
         self.stop_processing = False
         self.seed = random.getrandbits(32)
 
+        self.no_preset = "Choose a preset"
+        try:
+            self.presets = load_presets()
+        except (OSError, ValueError) as e:
+            self.presets = {}
+            messagebox.showerror("Error", f"Could not load your presets:\n{e}")
+
         self.create_widgets()
+
+        # config name -> variable, used by processing, presets, Randomize and Reset
+        self.settings = {
+            "roi_mode": self.var_roi_mode,
+            "roi_x": self.var_roi_x,
+            "roi_y": self.var_roi_y,
+            "roi_w": self.var_roi_w,
+            "roi_h": self.var_roi_h,
+            "h_flip": self.var_do_h_flip,
+            "v_flip": self.var_do_v_flip,
+            "color_offset": self.var_color_offset,
+            "do_shift": self.var_do_shift,
+            "shift_prob": self.var_probability,
+            "shift_max": self.var_shift,
+            "red": self.var_red,
+            "green": self.var_green,
+            "blue": self.var_blue,
+            "cswap_mode": self.var_channel_swapping_mode,
+            "sort_mode": self.var_sort_mode,
+            "warp_mode": self.var_warp_mode,
+            "warp_val": self.var_warp_val,
+            "do_blocks": self.var_do_blocks,
+            "num_blocks": self.var_num_blocks,
+            "min_block_size": self.var_min_block_size,
+            "max_block_size": self.var_max_block_size,
+            "shift_amount": self.var_shift_amount,
+            "fixed_mode": self.var_fixed_mode,
+            "pixelation_amount": self.var_pixelation_amount,
+            "xor_glitch_value": self.var_xor_glitch_value,
+            "compression_amount": self.var_jpeg_compression_amount,
+            "scanlines_amount": self.var_scanlines_amount,
+            "noise_amount": self.var_noise_amount
+        }
+        self.defaults = {name: var.get() for name, var in self.settings.items()}
 
     def create_widgets(self):
         # ctk.set_default_color_theme("theme.json")
@@ -80,6 +122,11 @@ class databender:
         action_frame = ctk.CTkFrame(bottom_frame, fg_color="transparent")
         action_frame.pack(fill="x")
 
+        self.btn_random = ctk.CTkButton(action_frame, text="Randomize", width=100, corner_radius=6, command=self.randomize, height=40)
+        self.btn_random.pack(side="left", padx=(0, 5))
+
+        ctk.CTkButton(action_frame, text="Reset", width=70, corner_radius=6, command=self.reset_settings, height=40).pack(side="left", padx=(0, 5))
+
         self.btn_preview = ctk.CTkButton(action_frame, text="Process and View",corner_radius=6, command=lambda: self.process(save=False), height=40)
         self.btn_preview.pack(side="left", fill="x", expand=True, padx=(0, 5))
 
@@ -114,6 +161,22 @@ class databender:
         self.lbl_info_x.grid(row=0, column=0, padx=(15, 20), pady=8)
         self.lbl_info_y = ctk.CTkLabel(info_frame, textvariable=self.var_info_y)
         self.lbl_info_y.grid(row=0, column=1, padx=5, pady=8)
+
+        # Presets
+        preset_title_lbl = ctk.CTkLabel(tab_gen, text="Presets", font=ctk.CTkFont(weight="bold"))
+        preset_title_lbl.pack(anchor="w", padx=5, pady=(5, 0))
+
+        preset_frame = ctk.CTkFrame(tab_gen, border_width=2, border_color="#555555", corner_radius=6)
+        preset_frame.pack(fill="x", pady=(0, 10))
+
+        preset_frame.columnconfigure(0, weight=1)
+
+        self.var_preset = tk.StringVar(value=self.no_preset)
+        self.cmb_preset = ctk.CTkComboBox(preset_frame, variable=self.var_preset, state="readonly", command=self.choose_preset)
+        self.cmb_preset.grid(row=0, column=0, sticky="ew", padx=10, pady=10)
+        self.refresh_presets()
+        ctk.CTkButton(preset_frame, text="Save preset", width=90, corner_radius=6, command=self.save_preset).grid(row=0, column=1, pady=10)
+        ctk.CTkButton(preset_frame, text="Delete", width=70, corner_radius=6, command=self.delete_preset).grid(row=0, column=2, padx=10, pady=10)
 
         # ROI
         roi_title_lbl = ctk.CTkLabel(tab_gen, text="Region of Interest (Area Mask)", font=ctk.CTkFont(weight="bold"))
@@ -457,6 +520,7 @@ class databender:
 
         self.progress_bar.pack(fill="x", expand=True, pady=5)
         self.btn_preview.configure(state="disabled")
+        self.btn_random.configure(state="disabled")
         self.btn_save.configure(text="Stop", fg_color="red", hover_color="#8B1A1A")
 
         frame_count = 0
@@ -500,53 +564,76 @@ class databender:
         self.progress_bar.pack_forget()
         self.lbl_status.configure(text="")
         self.btn_preview.configure(state="normal")
+        self.btn_random.configure(state="normal")
         self.btn_save.configure(text="Save as...", fg_color=ctk.ThemeManager.theme["CTkButton"]["fg_color"], hover_color=ctk.ThemeManager.theme["CTkButton"]["hover_color"], state="normal")
         self.progress_var.set(0)
 
     def build_config(self):
-        return {
-            "roi_mode": self.var_roi_mode.get(),
-            "roi_x": self.var_roi_x.get(),
-            "roi_y": self.var_roi_y.get(),
-            "roi_w": int(self.var_roi_w.get() or 200),
-            "roi_h": int(self.var_roi_h.get() or 200),
+        config = {name: var.get() for name, var in self.settings.items()}
+        config["roi_w"] = int(config["roi_w"] or 200)
+        config["roi_h"] = int(config["roi_h"] or 200)
+        return config
 
-            "h_flip": self.var_do_h_flip.get(),
-            "v_flip": self.var_do_v_flip.get(),
+    def apply_settings(self, settings, keep_roi=True):
+        # anything that is not in settings goes back to its default
+        for name, var in self.settings.items():
+            if not (keep_roi and name.startswith("roi_")):
+                var.set(settings.get(name, self.defaults[name]))
 
-            "color_offset": self.var_color_offset.get(),
+    def reset_settings(self):
+        self.apply_settings({}, keep_roi=False)
+        self.var_preset.set(self.no_preset)
 
-            "do_shift": self.var_do_shift.get(),
-            "shift_prob": self.var_probability.get(),
-            "shift_max": self.var_shift.get(),
+    def randomize(self):
+        self.apply_settings(random_settings())
+        self.var_preset.set(self.no_preset)
+        if self.image_path:
+            self.process(save=False)
 
-            "red": self.var_red.get(),
-            "green": self.var_green.get(),
-            "blue": self.var_blue.get(),
+    def refresh_presets(self):
+        self.cmb_preset.configure(values=[*BUILT_IN, *self.presets])
 
-            "cswap_mode": self.var_channel_swapping_mode.get(),
+    def choose_preset(self, name):
+        self.apply_settings(BUILT_IN.get(name) or self.presets[name])
 
-            "sort_mode": self.var_sort_mode.get(),
+    def save_preset(self):
+        try:
+            config = self.build_config()
+        except (ValueError, tk.TclError):
+            messagebox.showerror("Error", "Please enter valid numbers in all fields!")
+            return
 
-            "warp_mode": self.var_warp_mode.get(),
-            "warp_val": self.var_warp_val.get(),
+        name = (ctk.CTkInputDialog(title="Save preset", text="Name of the preset:").get_input() or "").strip()
+        if not name:
+            return
+        if name in BUILT_IN or name == self.no_preset:
+            messagebox.showerror("Error", "That name is already used by the app. Please choose another one.")
+            return
+        if name in self.presets and not messagebox.askyesno("Replace preset", f"Replace the preset \"{name}\"?"):
+            return
 
-            "do_blocks": self.var_do_blocks.get(),
-            "num_blocks": self.var_num_blocks.get(),
-            "min_block_size": self.var_min_block_size.get(), 
-            "max_block_size": self.var_max_block_size.get(),
-            "shift_amount": self.var_shift_amount.get(),
-            "fixed_mode":self.var_fixed_mode.get(),
+        settings = {key: value for key, value in config.items() if not key.startswith("roi_")}
+        if self.store_presets({**self.presets, name: settings}):
+            self.var_preset.set(name)
 
-            "pixelation_amount": self.var_pixelation_amount.get(),
+    def delete_preset(self):
+        name = self.var_preset.get()
+        if name not in self.presets:
+            messagebox.showinfo("Notice", "Choose one of your own presets first.")
+            return
+        if messagebox.askyesno("Delete preset", f"Delete the preset \"{name}\"?"):
+            if self.store_presets({key: value for key, value in self.presets.items() if key != name}):
+                self.var_preset.set(self.no_preset)
 
-            "xor_glitch_value": self.var_xor_glitch_value.get(),
-
-            "compression_amount": self.var_jpeg_compression_amount.get(),
-
-            "scanlines_amount": self.var_scanlines_amount.get(),
-            "noise_amount": self.var_noise_amount.get()
-        }
+    def store_presets(self, presets):
+        try:
+            save_presets(presets)
+        except OSError as e:
+            messagebox.showerror("Error", f"Could not save the presets:\n{e}")
+            return False
+        self.presets = presets
+        self.refresh_presets()
+        return True
 
     def process(self, save=False):
         if self.btn_save.cget("text") == "Stop":
