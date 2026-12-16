@@ -1,8 +1,8 @@
-# databender
+# databender plus
 a Python script that manipulates images and videos by converting them into NumPy arrays and directly editing pixel data to achieve unique glitch art effects.
 
 ## About this fork
-This is a modified version of [gfejer/databender](https://github.com/gfejer/databender), with bug fixes added by [dhiyafaris](https://github.com/dhiyafaris) in December 2026. All credit for the app goes to the original author.
+databender plus is an unofficial fork of [gfejer/databender](https://github.com/gfejer/databender), based on v1.3.4 with bug fixes added by [dhiyafaris](https://github.com/dhiyafaris) in December 2026. All credit for the app goes to the original author.
 
 What's fixed here:
 * PNGs with transparency, grayscale and palette images work.
@@ -18,7 +18,7 @@ The Releases page linked below has this fork's version, and the app checks this 
 ## Getting Started
 
 ### GUI App
-1. Go to the **[Releases](https://github.com/dhiyafaris/databender/releases)** page.
+1. Go to the **[Releases](https://github.com/dhiyafaris/databender-plus/releases)** page.
 2. Download the version for your OS (Windows, Mac (Intel/ARM), or Linux).
 3. Run the executable.
 
@@ -27,7 +27,7 @@ The Releases page linked below has this fork's version, and the app checks this 
 macOS might flag this application as an unrecognized or dangerous file. To open the app safely, follow these steps:
 > 1. Open **System Settings**.
 > 2. Go to **Privacy & Security**.
-> 3. Scroll down to the security section, locate the app (**databender**), and click **Open Anyway**.
+> 3. Scroll down to the security section, locate the app (**databender-plus**), and click **Open Anyway**.
 
 > [!IMPORTANT]
 > **Note for Windows Users:**  
