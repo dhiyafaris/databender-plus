@@ -1,6 +1,20 @@
 # databender
 a Python script that manipulates images and videos by converting them into NumPy arrays and directly editing pixel data to achieve unique glitch art effects.
 
+## About this fork
+This is a modified version of [gfejer/databender](https://github.com/gfejer/databender), with bug fixes added by [dhiyafaris](https://github.com/dhiyafaris) in December 2026. All credit for the app goes to the original author.
+
+What's fixed here:
+* PNGs with transparency, grayscale and palette images work.
+* Block displacement works in the CLI.
+* Videos with an odd width or height can be saved.
+* Phone photos keep their rotation.
+* The buttons no longer get stuck after a failed video save.
+* Edge-case settings and invalid numbers no longer cause errors.
+* The update check compares version numbers correctly.
+
+The downloads on the Releases page linked below are the original version. To use these fixes, run this fork with Python (see **CLI Script**). For the app, run `python databender.py` in the last step.
+
 ## Getting Started
 
 ### GUI App
