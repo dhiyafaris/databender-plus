@@ -26,8 +26,8 @@ from core.processor import apply_effects
 
 class databender:
     def __init__(self, root):
-        self.version = "v1.3.4"
-        self.repo_url = "gfejer/databender"
+        self.version = "v1.3.4-fork.1"
+        self.repo_url = "dhiyafaris/databender"
         self.update_queue = queue.Queue()
 
         self.root = root

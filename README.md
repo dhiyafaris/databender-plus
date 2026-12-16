@@ -13,12 +13,12 @@ What's fixed here:
 * Edge-case settings and invalid numbers no longer cause errors.
 * The update check compares version numbers correctly.
 
-The downloads on the Releases page linked below are the original version. To use these fixes, run this fork with Python (see **CLI Script**). For the app, run `python databender.py` in the last step.
+The Releases page linked below has this fork's version, and the app checks this fork for updates. The original downloads are [here](https://github.com/gfejer/databender/releases).
 
 ## Getting Started
 
 ### GUI App
-1. Go to the **[Releases](https://github.com/gfejer/databender/releases)** page.
+1. Go to the **[Releases](https://github.com/dhiyafaris/databender/releases)** page.
 2. Download the version for your OS (Windows, Mac (Intel/ARM), or Linux).
 3. Run the executable.
 
