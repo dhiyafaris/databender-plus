@@ -9,6 +9,7 @@ from PIL import Image, ImageOps
 # for processing video
 import os
 import random
+import time
 import imageio
 
 # for update functions
@@ -27,6 +28,9 @@ from core.processor import apply_effects
 from core.preview import shrink, scale_config
 from core.presets import BUILT_IN, load_presets, save_presets, random_settings
 
+MAX_VIDEO_MINUTES = 10
+WARNING_MINUTES = 10
+
 class databender:
     def __init__(self, root):
         self.version = "v1.3.6"
@@ -43,6 +47,7 @@ class databender:
         self.image_path = None
         self.video_exts = [".mp4", ".avi", ".mov", ".mkv"]
         self.stop_processing = False
+        self.info_window = None
         self.seed = random.getrandbits(32)
 
         self.preview_source = None # small copy of the opened file
@@ -118,8 +123,7 @@ class databender:
         self.lbl_file = ctk.CTkLabel(top_frame, text="No file uploaded")
         self.lbl_file.pack(side="left", padx=10)
 
-        self.btn_update = ctk.CTkButton(top_frame, text="Check for Updates",corner_radius=6, command=self.start_update_check)
-        self.btn_update.pack(side="right")
+        ctk.CTkButton(top_frame, text="Info", width=70, corner_radius=6, command=self.show_info).pack(side="right")
 
         # ==========================================
         #              2. Bottom Frame
@@ -144,11 +148,8 @@ class databender:
 
         ctk.CTkButton(action_frame, text="Reset", width=70, corner_radius=6, command=self.reset_settings, height=40).pack(side="left", padx=(0, 5))
 
-        self.btn_preview = ctk.CTkButton(action_frame, text="View full size",corner_radius=6, command=lambda: self.process(save=False), height=40)
-        self.btn_preview.pack(side="left", fill="x", expand=True, padx=(0, 5))
-
         self.btn_save = ctk.CTkButton(action_frame, text="Save as...",corner_radius=6, command=lambda: self.process(save=True), height=40)
-        self.btn_save.pack(side="right", fill="x", expand=True, padx=(5, 0))
+        self.btn_save.pack(side="left", fill="x", expand=True)
 
         # ==========================================
         #               3. Tab View
@@ -169,8 +170,10 @@ class databender:
 
         preview_bar = ctk.CTkFrame(preview_frame, fg_color="transparent")
         preview_bar.pack(side="bottom", fill="x", padx=10, pady=(0, 10))
-        ctk.CTkLabel(preview_bar, text="Hold the picture to see the original").pack(side="left")
+        ctk.CTkLabel(preview_bar, text="Hold to compare").pack(side="left")
         ctk.CTkButton(preview_bar, text="New pattern", width=100, corner_radius=6, command=self.new_pattern).pack(side="right")
+        self.btn_preview = ctk.CTkButton(preview_bar, text="Full size", width=80, corner_radius=6, command=lambda: self.process(save=False))
+        self.btn_preview.pack(side="right", padx=(0, 5))
 
         self.preview_area = ctk.CTkFrame(preview_frame, fg_color="transparent")
         self.preview_area.pack(side="top", fill="both", expand=True, padx=10, pady=10)
@@ -501,6 +504,49 @@ class databender:
             ctk.CTkSlider(frame, from_=0, to=maximum, variable=var, command=lambda v, var=var: var.set(int(float(v)))).grid(row=row, column=1, sticky="ew", padx=10)
             ctk.CTkEntry(frame, textvariable=var, width=50).grid(row=row, column=2, sticky="w", padx=10)
 
+    def show_info(self):
+        if self.info_window is None:
+            self.create_info_window()
+        self.info_window.deiconify()
+        self.info_window.after(50, self.info_window.lift)
+
+    def create_info_window(self):
+        window = self.info_window = ctk.CTkToplevel(self.root)
+        window.title("Info")
+        window.resizable(False, False)
+        window.transient(self.root)
+        # only hidden, so a running update check can still finish
+        window.protocol("WM_DELETE_WINDOW", window.withdraw)
+
+        def add_text(text, bold=False, size=13, pady=(0, 0)):
+            font = ctk.CTkFont(size=size, weight="bold" if bold else "normal")
+            ctk.CTkLabel(window, text=text, font=font, justify="left", wraplength=420).pack(anchor="w", padx=20, pady=pady)
+
+        add_text("databender plus", bold=True, size=20, pady=(15, 0))
+        add_text(f"{self.version}\nGlitch effects for photos and videos.")
+        add_text("Made by dhiyafaris, based on databender by gfejer.", pady=(10, 5))
+
+        buttons = ctk.CTkFrame(window, fg_color="transparent")
+        buttons.pack(fill="x", padx=20, pady=5)
+        ctk.CTkButton(buttons, text="GitHub", width=90, corner_radius=6, command=lambda: webbrowser.open(f"https://github.com/{self.repo_url}")).pack(side="left", padx=(0, 5))
+        ctk.CTkButton(buttons, text="Original project", width=120, corner_radius=6, command=lambda: webbrowser.open("https://github.com/gfejer/databender")).pack(side="left", padx=(0, 5))
+        self.btn_update = ctk.CTkButton(buttons, text="Check for Updates", corner_radius=6, command=self.start_update_check)
+        self.btn_update.pack(side="left")
+
+        add_text("How to use it", bold=True, size=15, pady=(15, 5))
+        add_text("1. Upload a photo or video.\n"
+                 "2. Pick a preset or click Randomize.\n"
+                 "3. Adjust the sliders and watch the preview.\n"
+                 "4. Hold the picture to compare it with the original.\n"
+                 "5. Click Save as...")
+
+        add_text("Good to know", bold=True, size=15, pady=(15, 5))
+        add_text("\u2022 New pattern changes only the random parts.\n"
+                 "\u2022 Full size shows the exact result. The preview of a big photo can look a little different.\n"
+                 f"\u2022 Videos can be up to {MAX_VIDEO_MINUTES} minutes long and are saved without sound.")
+
+        add_text("Free software under the GPL-3.0 license, with no warranty.", pady=(15, 20))
+
     def start_update_check(self):
         self.btn_update.configure(state="disabled", text="Checking...")
         threading.Thread(target=self.check_for_updates, daemon=True).start()
@@ -562,12 +608,19 @@ class databender:
         filepath = filedialog.askopenfilename(title="Choose a file", filetypes=filetypes)
         
         if filepath:
-            self.image_path = filepath
-            self.lbl_file.configure(text=os.path.basename(filepath))
-
             try:
-                picture = self.load_picture()
+                if self.is_video(filepath):
+                    fps, frames = self.video_info(filepath)
+                    # one extra second, because a 10 minute video is often slightly longer
+                    seconds = int(frames / fps)
+                    if seconds > MAX_VIDEO_MINUTES * 60 + 1:
+                        messagebox.showerror("Video too long", f"Videos can be up to {MAX_VIDEO_MINUTES} minutes long. This one is {seconds // 60} min {seconds % 60} sec.")
+                        return
+
+                picture = self.load_picture(filepath)
                 w, h = picture.size
+                self.image_path = filepath
+                self.lbl_file.configure(text=os.path.basename(filepath))
                 self.preview_source, self.preview_scale = shrink(picture)
 
                 self.var_info_x.set(f"X: {w}")
@@ -582,22 +635,12 @@ class databender:
                 self.schedule_preview()
 
             except Exception as e:
-                self.preview_source = self.preview_image = None
-                self.lbl_preview.configure(text="No preview for this file", image="")
                 messagebox.showerror("Error", f"Failed to open the file:\n{str(e)}")
 
     def process_video_render(self, input_path, save_path, config):
         self.stop_processing = False
+        fps, total_frames = self.video_info(input_path)
         reader = imageio.get_reader(input_path)
-        meta = reader.get_meta_data()
-        fps = meta["fps"]
-        
-        try:
-            total_frames = reader.count_frames()
-        except:
-            total_frames = int(meta.get("duration", 0) * fps) 
-            if total_frames <= 0: total_frames = 100 
-
         writer = imageio.get_writer(save_path, fps=fps, codec="libx264", macro_block_size=2)
 
         self.progress_bar.pack(fill="x", expand=True, pady=5)
@@ -606,6 +649,7 @@ class databender:
         self.btn_save.configure(text="Stop", fg_color="red", hover_color="#8B1A1A")
 
         frame_count = 0
+        start = time.perf_counter()
         np.random.seed(self.seed) # same random result as the live preview
         try:
             for frame in reader:
@@ -624,7 +668,9 @@ class databender:
                     if total_frames > 0:
                         progress = min((frame_count / total_frames), 1.0)
                         self.progress_bar.set(progress)
-                        self.lbl_status.configure(text=f"Rendering video... {frame_count} / {total_frames} frames")
+                        seconds_left = (time.perf_counter() - start) / frame_count * max(0, total_frames - frame_count)
+                        time_left = f"about {round(seconds_left / 60)} min left" if seconds_left >= 60 else "less than a minute left"
+                        self.lbl_status.configure(text=f"Rendering video... {frame_count} / {total_frames} frames, {time_left}")
                     else:
                         self.lbl_status.configure(text=f"Rendering video... {frame_count} frames") 
                 self.root.update()
@@ -652,13 +698,33 @@ class databender:
         self.progress_var.set(0)
         self.schedule_preview()
 
-    def load_picture(self):
+    def is_video(self, path):
+        return os.path.splitext(path)[1].lower() in self.video_exts
+
+    def video_info(self, path):
+        with imageio.get_reader(path) as reader:
+            meta = reader.get_meta_data()
+            try:
+                frames = reader.count_frames()
+            except Exception:
+                frames = int(meta.get("duration", 0) * meta["fps"])
+            return meta["fps"], frames
+
+    def estimate_seconds(self, config):
+        # time the effects on one frame, plus reading and writing it
+        picture = self.load_picture(self.image_path)
+        start = time.perf_counter()
+        self.render(picture, config)
+        per_frame = time.perf_counter() - start + picture.width * picture.height * 0.04 / 1_000_000
+        return per_frame * self.video_info(self.image_path)[1]
+
+    def load_picture(self, path):
         # the image, or the first frame of the video
-        if os.path.splitext(self.image_path)[1].lower() in self.video_exts:
-            with imageio.get_reader(self.image_path) as reader:
+        if self.is_video(path):
+            with imageio.get_reader(path) as reader:
                 return Image.fromarray(np.asarray(reader.get_data(0)))
 
-        with Image.open(self.image_path) as img:
+        with Image.open(path) as img:
             return ImageOps.exif_transpose(img).convert("RGB")
 
     def render(self, picture, config):
@@ -791,22 +857,28 @@ class databender:
             messagebox.showerror("Error", "Min Size cannot be larger than Max Size!")
             return
 
-        ext = os.path.splitext(self.image_path)[1].lower()
-        is_video = ext in self.video_exts
-
         try:
-            if is_video and save:
+            if save and self.is_video(self.image_path):
+                self.lbl_status.configure(text="Checking how long this will take...")
+                self.root.update_idletasks()
+                minutes = self.estimate_seconds(config) / 60
+                self.lbl_status.configure(text="")
+                if minutes >= WARNING_MINUTES and not messagebox.askyesno("This will take a while", f"Saving this video may take about {round(minutes)} minutes.\nYou can stop it at any time. Continue?"):
+                    return
+
                 save_path = filedialog.asksaveasfilename(
                     defaultextension=".mp4", 
                     filetypes=[("MP4 Video", "*.mp4")]
                 )
-                if save_path:
+                if save_path and os.path.exists(save_path) and os.path.samefile(save_path, self.image_path):
+                    messagebox.showerror("Error", "You can't save over the video you opened. Please choose another name.")
+                elif save_path:
                     self.process_video_render(self.image_path, save_path, config)
                 return
 
             self.lbl_status.configure(text="Processing image...")
             self.root.update_idletasks()
-            picture = self.load_picture()
+            picture = self.load_picture(self.image_path)
             np.random.seed(self.seed) # same random result as the live preview
             imgout = self.render(picture, config)
             self.lbl_status.configure(text="")

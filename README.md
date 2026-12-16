@@ -6,6 +6,8 @@ databender plus is an unofficial fork of [gfejer/databender](https://github.com/
 
 What's new here:
 * **Live preview:** see every change right away, and hold the picture to compare it with the original.
+* **Safer video saving:** see the time left, and get a warning if it may take 10 minutes or more. Videos can be up to 10 minutes long.
+* **Info window:** a short guide, credits and the update check.
 * **Randomize:** one click picks a random mix of effects.
 * **Reset:** sets everything back to normal.
 * **Presets:** save your own looks, or start with one of the six included.
