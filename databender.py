@@ -9,6 +9,7 @@ from PIL import Image, ImageOps
 # for processing video
 import os
 import random
+import tempfile
 import time
 import imageio
 
@@ -731,6 +732,16 @@ class databender:
         data = apply_effects(np.array(picture, dtype=np.int32), config)
         return Image.fromarray((data % 256).astype(np.uint8))
 
+    def open_picture(self, picture):
+        if os.name != "nt":
+            picture.show()
+            return
+
+        # on Windows, picture.show() opens an extra console window when Python is installed
+        path = os.path.join(tempfile.gettempdir(), "databender plus preview.png")
+        picture.save(path, compress_level=1)
+        os.startfile(path)
+
     def schedule_preview(self):
         # several changes at once only need one update
         if not self.preview_pending:
@@ -892,7 +903,7 @@ class databender:
                     imgout.save(save_path)
                     messagebox.showinfo("Success", f"Image successfully saved:\n{save_path}")
             else:
-                imgout.show()
+                self.open_picture(imgout)
 
         except Exception as e:
             self.reset_controls()
