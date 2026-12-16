@@ -34,6 +34,36 @@ MAX_VIDEO_MINUTES = 10
 WARNING_MINUTES = 10
 MAX_HISTORY = 20
 
+# settings typed as numbers, with the name used in error messages
+NUMBER_NAMES = {
+    "roi_x": "X Pos",
+    "roi_y": "Y Pos",
+    "roi_w": "Width",
+    "roi_h": "Height",
+    "color_offset": "Color Offset",
+    "red": "Red Shift",
+    "green": "Green Shift",
+    "blue": "Blue Shift",
+    "xor_glitch_value": "XOR Glitch",
+    "bit_crush": "Bit Crush",
+    "shift_prob": "Row Shifting: Probability",
+    "shift_max": "Row Shifting: Max Shift",
+    "num_blocks": "Block Displacement: Blocks",
+    "min_block_size": "Block Displacement: Min Size",
+    "max_block_size": "Block Displacement: Max Size",
+    "shift_amount": "Block Displacement: Max Shift",
+    "warp_val": "Warping: Intensity",
+    "pixelation_amount": "Pixelation",
+    "compression_amount": "JPEG Compression",
+    "scanlines_amount": "Scanlines",
+    "noise_amount": "Noise",
+    "echo_strength": "Data Echo: Strength",
+    "echo_delay": "Data Echo: Delay",
+    "stuck_amount": "Stuck Rows: Amount",
+    "stuck_length": "Stuck Rows: Max Length",
+    "interlace_shift": "Interlace"
+}
+
 class databender:
     def __init__(self, root):
         self.version = "v1.3.6"
@@ -269,11 +299,11 @@ class databender:
         ctk.CTkEntry(roi_frame, textvariable=self.var_roi_y, width=60).grid(row=1, column=5, sticky="w", padx=10, pady=5)
 
         ctk.CTkLabel(roi_frame, text="Width").grid(row=2, column=0, sticky="e", padx=10, pady=(5, 10))
-        self.var_roi_w = tk.StringVar(value="200")
+        self.var_roi_w = tk.IntVar(value=200)
         ctk.CTkEntry(roi_frame, textvariable=self.var_roi_w, width=60).grid(row=2, column=1, sticky="w", pady=(5, 10))
 
         ctk.CTkLabel(roi_frame, text="Height").grid(row=2, column=3, sticky="e", padx=10, pady=(5, 10))
-        self.var_roi_h = tk.StringVar(value="200")
+        self.var_roi_h = tk.IntVar(value=200)
         ctk.CTkEntry(roi_frame, textvariable=self.var_roi_h, width=60).grid(row=2, column=4, sticky="w", pady=(5, 10))
 
         # Flips
@@ -772,7 +802,7 @@ class databender:
         self.preview_pending = False
         try:
             config = self.build_config()
-        except (ValueError, tk.TclError):
+        except ValueError:
             return # a number is still being typed
 
         self.show_active(active_effects(config))
@@ -816,9 +846,17 @@ class databender:
         self.lbl_preview.configure(text="", image=ctk.CTkImage(picture, size=size))
 
     def build_config(self):
-        config = {name: var.get() for name, var in self.settings.items()}
-        config["roi_w"] = int(config["roi_w"] or 200)
-        config["roi_h"] = int(config["roi_h"] or 200)
+        config = {}
+        for name, var in self.settings.items():
+            # an empty box means the starting value
+            if name in NUMBER_NAMES and not str(self.root.globalgetvar(str(var))).strip():
+                config[name] = self.defaults[name]
+                continue
+
+            try:
+                config[name] = var.get()
+            except (ValueError, OverflowError, tk.TclError):
+                raise ValueError(f"Please enter a number for {NUMBER_NAMES[name]}.") from None
         return config
 
     def apply_settings(self, settings, keep_roi=True):
@@ -830,7 +868,7 @@ class databender:
     def remember(self):
         try:
             config = self.build_config()
-        except (ValueError, tk.TclError):
+        except ValueError:
             return # nothing useful to go back to
 
         self.history = [*self.history, (config, self.seed)][-MAX_HISTORY:]
@@ -870,8 +908,8 @@ class databender:
     def save_preset(self):
         try:
             config = self.build_config()
-        except (ValueError, tk.TclError):
-            messagebox.showerror("Error", "Please enter valid numbers in all fields!")
+        except ValueError as e:
+            messagebox.showerror("Error", str(e))
             return
 
         name = (ctk.CTkInputDialog(title="Save preset", text="Name of the preset:").get_input() or "").strip()
@@ -917,8 +955,8 @@ class databender:
  
         try:
             config = self.build_config()
-        except (ValueError, tk.TclError):
-            messagebox.showerror("Error", "Please enter valid numbers in all fields!")
+        except ValueError as e:
+            messagebox.showerror("Error", str(e))
             return
 
         try:
