@@ -167,15 +167,83 @@ def v_flip(data):
     data = np.flipud(data)
     return data
 
+def mirror(data, mode):
+    # copy one half of the picture onto the other
+    height, width = data.shape[:2]
+    if mode == "left":
+        data[:, width - width // 2:] = data[:, :width // 2][:, ::-1].copy()
+    elif mode == "right":
+        data[:, :width // 2] = data[:, width - width // 2:][:, ::-1].copy()
+    elif mode == "top":
+        data[height - height // 2:] = data[:height // 2][::-1].copy()
+    elif mode == "bottom":
+        data[:height // 2] = data[height - height // 2:][::-1].copy()
+    return data
+
+def negative(data, mode):
+    # flip all colors or a single channel
+    if mode == "all":
+        return 255 - data % 256
+    if mode in ("red", "green", "blue"):
+        channel = ("red", "green", "blue").index(mode)
+        data[:, :, channel] = 255 - data[:, :, channel] % 256
+    return data
+
+def bit_crush(data, bits):
+    # remove bits from every color, 7 leaves only two levels
+    if bits <= 0:
+        return data
+
+    steps = 2 ** (8 - min(bits, 7)) - 1
+    return np.round(np.round(data % 256 / 255 * steps) * 255 / steps).astype(data.dtype)
+
+def data_echo(data, delay, strength):
+    # treat the raw bytes like sound and add a fading echo
+    if delay <= 0 or strength <= 0:
+        return data
+
+    raw = (data % 256).astype(np.float32).ravel()
+    middle = raw.mean() # keeps dark pictures from turning black
+    raw -= middle
+    offset = delay * 3 + 1 # one extra byte, so every repeat lands on another color
+    volume = min(strength, 100) / 100
+    echo = raw + sum(np.roll(raw, offset * i) * volume ** i for i in (1, 2, 3))
+    return np.clip(echo + middle, 0, 255).astype(data.dtype).reshape(data.shape)
+
+def stuck_rows(data, amount, length):
+    # rows that freeze and smear downwards
+    if amount <= 0 or length <= 0:
+        return data
+
+    height = data.shape[0]
+    for i in range(max(1, round(height * min(amount, 100) / 100 / length))):
+        start = np.random.randint(0, height)
+        end = start + np.random.randint(1, length + 1)
+        data[start:end + 1] = data[start].copy()
+    return data
+
+def odd_lines(height):
+    # every other line, thicker on big images so it stays visible
+    thickness = max(1, round(height / 480))
+    return (np.arange(height) // thickness) % 2 == 1
+
+def interlace(data, shift):
+    # push every other line sideways
+    if shift == 0:
+        return data
+
+    lines = odd_lines(data.shape[0])
+    data[lines] = np.roll(data[lines], shift, axis=1)
+    return data
+
 def scanlines(data, amount):
     # darken every other line, like an old TV
     if amount <= 0:
         return data
 
     data = data % 256
-    thickness = max(1, round(data.shape[0] / 480)) # so the lines stay visible on big images
-    dark_rows = (np.arange(data.shape[0]) // thickness) % 2 == 1
-    data[dark_rows] = data[dark_rows] * (100 - min(amount, 100)) // 100
+    lines = odd_lines(data.shape[0])
+    data[lines] = data[lines] * (100 - min(amount, 100)) // 100
     return data
 
 def noise(data, amount):

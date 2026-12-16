@@ -89,7 +89,15 @@ class databender:
             "xor_glitch_value": self.var_xor_glitch_value,
             "compression_amount": self.var_jpeg_compression_amount,
             "scanlines_amount": self.var_scanlines_amount,
-            "noise_amount": self.var_noise_amount
+            "noise_amount": self.var_noise_amount,
+            "mirror_mode": self.var_mirror_mode,
+            "negative_mode": self.var_negative_mode,
+            "bit_crush": self.var_bit_crush,
+            "echo_delay": self.var_echo_delay,
+            "echo_strength": self.var_echo_strength,
+            "stuck_amount": self.var_stuck_amount,
+            "stuck_length": self.var_stuck_length,
+            "interlace_shift": self.var_interlace_shift
         }
         self.defaults = {name: var.get() for name, var in self.settings.items()}
 
@@ -178,6 +186,7 @@ class databender:
         tab_col = self.tabview.add("Colors")
         tab_dist = self.tabview.add("Distortion")
         tab_artif = self.tabview.add("Artifacts")
+        tab_glitch = self.tabview.add("Glitch")
 
         # ------------------------------------------
         #               TAB 1: General
@@ -248,7 +257,7 @@ class databender:
         ctk.CTkEntry(roi_frame, textvariable=self.var_roi_h, width=60).grid(row=2, column=4, sticky="w", pady=(5, 10))
 
         # Flips
-        flip_title_lbl = ctk.CTkLabel(tab_gen, text="Flipping (horizontal/vertical)", font=ctk.CTkFont(weight="bold"))
+        flip_title_lbl = ctk.CTkLabel(tab_gen, text="Flipping and Mirror", font=ctk.CTkFont(weight="bold"))
         flip_title_lbl.pack(anchor="w", padx=5, pady=(5, 0))
 
         flip_frame = ctk.CTkFrame(tab_gen, border_width=2, border_color="#555555", corner_radius=6)
@@ -260,6 +269,10 @@ class databender:
         self.var_do_v_flip = tk.BooleanVar(value=False)
         ctk.CTkCheckBox(flip_frame, text="Horizontal", variable=self.var_do_h_flip, checkbox_width=20, checkbox_height=20, corner_radius=6, border_width=2).grid(row=0, column=0, columnspan=2, sticky="w", padx=10, pady=(10, 5))
         ctk.CTkCheckBox(flip_frame, text="Vertical", variable=self.var_do_v_flip, checkbox_width=20, checkbox_height=20, corner_radius=6, border_width=2).grid(row=1, column=0, columnspan=2, sticky="w", padx=10, pady=(0, 10))
+
+        ctk.CTkLabel(flip_frame, text="Mirror:").grid(row=2, column=0, sticky="w", padx=10, pady=(0, 10))
+        self.var_mirror_mode = tk.StringVar(value="none")
+        ctk.CTkComboBox(flip_frame, variable=self.var_mirror_mode, values=["none", "left", "right", "top", "bottom"], state="readonly", width=100).grid(row=2, column=1, sticky="w", pady=(0, 10))
         
         # ------------------------------------------
         #               TAB 2: Colors
@@ -312,7 +325,7 @@ class databender:
         ctk.CTkEntry(xor_frame, textvariable=self.var_xor_glitch_value, width=50).grid(row=0, column=2, sticky="w", padx=10)
 
         # Channel Swapping
-        swap_title_lbl = ctk.CTkLabel(tab_col, text="Channel Swapping", font=ctk.CTkFont(weight="bold"))
+        swap_title_lbl = ctk.CTkLabel(tab_col, text="Channel Swapping and Negative", font=ctk.CTkFont(weight="bold"))
         swap_title_lbl.pack(anchor="w", padx=5, pady=(0, 2))
         
         swapping_frame = ctk.CTkFrame(tab_col, border_width=2, border_color="#555555", corner_radius=6)
@@ -321,6 +334,14 @@ class databender:
         ctk.CTkLabel(swapping_frame, text="Mode:").grid(row=0, column=0, sticky="w", padx=10, pady=10)
         self.var_channel_swapping_mode = tk.StringVar(value="none")
         ctk.CTkComboBox(swapping_frame, variable=self.var_channel_swapping_mode, values=["none", "RBG", "GRB", "GBR", "BRG", "BGR"], state="readonly", width=100).grid(row=0, column=1, sticky="w", padx=5, pady=10)
+
+        ctk.CTkLabel(swapping_frame, text="Negative:").grid(row=0, column=2, sticky="w", padx=(25, 10), pady=10)
+        self.var_negative_mode = tk.StringVar(value="none")
+        ctk.CTkComboBox(swapping_frame, variable=self.var_negative_mode, values=["none", "all", "red", "green", "blue"], state="readonly", width=100).grid(row=0, column=3, sticky="w", padx=5, pady=10)
+
+        # Bit Crush
+        self.var_bit_crush = tk.IntVar(value=0)
+        self.add_slider_group(tab_col, "Bit Crush", [("Bits removed:", self.var_bit_crush, 7)])
 
         # ------------------------------------------
         #              TAB 3: Distortion
@@ -453,6 +474,32 @@ class databender:
         self.var_noise_amount = tk.IntVar(value=0)
         ctk.CTkSlider(screen_frame, from_=0, to=100, variable=self.var_noise_amount, command=lambda v: self.var_noise_amount.set(int(float(v)))).grid(row=1, column=1, sticky="ew", padx=10, pady=(5, 10))
         ctk.CTkEntry(screen_frame, textvariable=self.var_noise_amount, width=50).grid(row=1, column=2, sticky="w", padx=10, pady=(5, 10))
+
+        # ------------------------------------------
+        #               TAB 5: Glitch
+        # ------------------------------------------
+        self.var_echo_delay = tk.IntVar(value=40)
+        self.var_echo_strength = tk.IntVar(value=0)
+        self.add_slider_group(tab_glitch, "Data Echo", [("Strength:", self.var_echo_strength, 100), ("Delay (px):", self.var_echo_delay, 500)])
+
+        self.var_stuck_amount = tk.IntVar(value=0)
+        self.var_stuck_length = tk.IntVar(value=40)
+        self.add_slider_group(tab_glitch, "Stuck Rows", [("Amount:", self.var_stuck_amount, 100), ("Max Length (px):", self.var_stuck_length, 300)])
+
+        self.var_interlace_shift = tk.IntVar(value=0)
+        self.add_slider_group(tab_glitch, "Interlace", [("Shift (px):", self.var_interlace_shift, 100)])
+
+    def add_slider_group(self, tab, title, sliders):
+        ctk.CTkLabel(tab, text=title, font=ctk.CTkFont(weight="bold")).pack(anchor="w", padx=5, pady=(10, 2))
+
+        frame = ctk.CTkFrame(tab, border_width=2, border_color="#555555", corner_radius=6)
+        frame.pack(fill="x")
+        frame.columnconfigure(1, weight=1)
+
+        for row, (label, var, maximum) in enumerate(sliders):
+            ctk.CTkLabel(frame, text=label).grid(row=row, column=0, sticky="e", padx=10, pady=8)
+            ctk.CTkSlider(frame, from_=0, to=maximum, variable=var, command=lambda v, var=var: var.set(int(float(v)))).grid(row=row, column=1, sticky="ew", padx=10)
+            ctk.CTkEntry(frame, textvariable=var, width=50).grid(row=row, column=2, sticky="w", padx=10)
 
     def start_update_check(self):
         self.btn_update.configure(state="disabled", text="Checking...")

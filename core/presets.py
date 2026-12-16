@@ -10,7 +10,8 @@ BUILT_IN = {
     "VHS": {"do_shift": True, "shift_prob": 0.15, "shift_max": 18, "red": 9, "blue": -7, "scanlines_amount": 20, "noise_amount": 14},
     "Broken file": {"do_blocks": True, "num_blocks": 70, "min_block_size": 12, "max_block_size": 130, "shift_amount": 160, "compression_amount": 70},
     "Melted": {"sort_mode": "lum", "warp_mode": "sin", "warp_val": 12.0},
-    "Acid": {"cswap_mode": "GBR", "xor_glitch_value": 96, "red": 14, "green": -10}
+    "Acid": {"cswap_mode": "GBR", "xor_glitch_value": 96, "red": 14, "green": -10},
+    "Corrupted": {"echo_delay": 60, "echo_strength": 55, "stuck_amount": 30, "stuck_length": 60, "bit_crush": 4}
 }
 
 def load_presets():
@@ -42,7 +43,13 @@ def random_settings():
         lambda: {"sort_mode": random.choice(["lum", "hue"])},
         lambda: {"compression_amount": random.randint(40, 95)},
         lambda: {"scanlines_amount": random.randint(15, 60)},
-        lambda: {"noise_amount": random.randint(8, 45)}
+        lambda: {"noise_amount": random.randint(8, 45)},
+        lambda: {"mirror_mode": random.choice(["left", "right", "top", "bottom"])},
+        lambda: {"negative_mode": random.choice(["all", "red", "green", "blue"])},
+        lambda: {"bit_crush": random.randint(3, 6)},
+        lambda: {"echo_delay": random.randint(10, 250), "echo_strength": random.randint(30, 80)},
+        lambda: {"stuck_amount": random.randint(10, 60), "stuck_length": random.randint(15, 120)},
+        lambda: {"interlace_shift": random.randint(5, 50)}
     ]
 
     settings = {}

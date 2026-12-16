@@ -48,6 +48,14 @@ def parse_arguments():
     screen_group.add_argument("--scanlines", type=int, default=0, help="Strength of the dark TV lines. (0-100)", metavar="AMOUNT")
     screen_group.add_argument("--noise", type=int, default=0, help="Amount of film grain. (0-100)", metavar="AMOUNT")
 
+    glitch_group = parser.add_argument_group("Glitch")
+    glitch_group.add_argument("--echo", nargs=2, type=int, default=[0, 0], help="Echo of the raw data: delay in pixels and strength (0-100).", metavar=("DELAY", "STRENGTH"))
+    glitch_group.add_argument("--stuck-rows", nargs=2, type=int, default=[0, 0], help="Rows that smear downwards: amount (0-100) and maximum length in pixels.", metavar=("AMOUNT", "LENGTH"))
+    glitch_group.add_argument("--interlace", type=int, default=0, help="Pushes every other line sideways by this many pixels.", metavar="SHIFT")
+    glitch_group.add_argument("--bit-crush", type=int, choices=range(8), default=0, help="Number of bits to remove from every color. (0-7)", metavar="BITS")
+    glitch_group.add_argument("--negative", choices=["all", "red", "green", "blue"], default="none", help="Flips the colors (options: all, red, green, blue).", metavar="MODE")
+    glitch_group.add_argument("--mirror", choices=["left", "right", "top", "bottom"], default="none", help="Copies this half of the picture onto the other (options: left, right, top, bottom).", metavar="MODE")
+
     parser.add_argument("-o", "--out-dir", type=str, required=False, help="Output directory to save files. If omitted, images/video will just be displayed.", metavar="DIR")
 
     args = parser.parse_args()
@@ -94,7 +102,16 @@ def build_config(args):
         "fixed_mode": args.fix,
 
         "scanlines_amount": args.scanlines,
-        "noise_amount": args.noise
+        "noise_amount": args.noise,
+
+        "echo_delay": args.echo[0],
+        "echo_strength": args.echo[1],
+        "stuck_amount": args.stuck_rows[0],
+        "stuck_length": args.stuck_rows[1],
+        "interlace_shift": args.interlace,
+        "bit_crush": args.bit_crush,
+        "negative_mode": args.negative,
+        "mirror_mode": args.mirror
     }
 
     # ROI

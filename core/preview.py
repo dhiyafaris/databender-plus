@@ -1,7 +1,7 @@
 import math
 
 MAX_PIXELS = 1_500_000
-PIXEL_SETTINGS = ["red", "green", "blue", "shift_max", "shift_amount", "min_block_size", "max_block_size", "roi_x", "roi_y", "roi_w", "roi_h"]
+PIXEL_SETTINGS = ["red", "green", "blue", "shift_max", "shift_amount", "min_block_size", "max_block_size", "roi_x", "roi_y", "roi_w", "roi_h", "echo_delay", "stuck_length", "interlace_shift"]
 
 def shrink(picture):
     # big pictures are processed as a smaller copy, so the preview keeps up

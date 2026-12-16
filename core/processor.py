@@ -28,6 +28,9 @@ def apply_effects(data, config):
     if config.get("v_flip", False):
         target_data = v_flip(target_data)
 
+    # applying mirror
+    target_data = mirror(target_data, config.get("mirror_mode", "none"))
+
     # applying pixel sort
     sort_mode = config.get("sort_mode", "none")
     if sort_mode == "lum":
@@ -39,6 +42,9 @@ def apply_effects(data, config):
     offset = config.get("color_offset", 0)
     target_data = color_offset(target_data, offset)
     
+    # applying negative
+    target_data = negative(target_data, config.get("negative_mode", "none"))
+
     # applying row shifting
     if config.get("do_shift", False):
         target_data = row_shifting(target_data, config.get("shift_prob", 0), config.get("shift_max", 50))
@@ -58,10 +64,18 @@ def apply_effects(data, config):
     if config.get("do_blocks", False):
         target_data = block_displacement(target_data, config.get("num_blocks", 0), config.get("min_block_size", 0), config.get("max_block_size",0), config.get("shift_amount",0), config.get("fixed_mode", False))
 
+    # applying stuck rows, interlace and data echo
+    target_data = stuck_rows(target_data, config.get("stuck_amount", 0), config.get("stuck_length", 0))
+    target_data = interlace(target_data, config.get("interlace_shift", 0))
+    target_data = data_echo(target_data, config.get("echo_delay", 0), config.get("echo_strength", 0))
+
     # applying pixelation
     pixel_amount = config.get("pixelation_amount", 0)
     if pixel_amount > 1:
         target_data = pixelation(target_data, pixel_amount)
+
+    # applying bit crush
+    target_data = bit_crush(target_data, config.get("bit_crush", 0))
 
     # applying xor glitch
     xor_value = config.get("xor_glitch_value", 0)

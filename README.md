@@ -8,8 +8,9 @@ What's new here:
 * **Live preview:** see every change right away, and hold the picture to compare it with the original.
 * **Randomize:** one click picks a random mix of effects.
 * **Reset:** sets everything back to normal.
-* **Presets:** save your own looks, or start with one of the five included.
+* **Presets:** save your own looks, or start with one of the six included.
 * **Scanlines and noise:** an old TV look and film grain, also in the CLI (`--scanlines` and `--noise`).
+* **Six more effects:** data echo, stuck rows, interlace, bit crush, negative and mirror.
 * **Save what you see:** the saved file matches the last result you viewed.
 
 What's fixed here:
@@ -79,6 +80,12 @@ To see all the options, run `python databender_cli.py --help`. To open the app i
 * **JPEG Compression Glitch:** Degrades the image by forcing it through a low-quality JPEG compression algorithm in memory, simulating heavy digital artifacts, color banding, and macroblocking.
 * **Scanlines:** Darkens every other line, like an old TV.
 * **Noise:** Adds film grain.
+* **Data Echo:** Treats the raw image data like sound and adds an echo to it.
+* **Stuck Rows:** Freezes rows and smears them downwards, like a broken download.
+* **Interlace:** Pushes every other line sideways.
+* **Bit Crush:** Cuts the number of colors.
+* **Negative:** Flips all colors or a single channel.
+* **Mirror:** Copies one half of the picture onto the other.
 
 ## License
 Original databender: Copyright (C) 2026 [gfejer](https://github.com/gfejer)  
