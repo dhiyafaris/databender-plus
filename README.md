@@ -9,6 +9,8 @@ What's new here:
 * **Safer video saving:** see the time left, and get a warning if it may take 10 minutes or more. Videos can be up to 10 minutes long.
 * **Info window:** a short guide, credits and the update check.
 * **Randomize:** one click picks a random mix of effects.
+* **Active effects:** a list of what is turned on. Click a name to open its tab.
+* **Back:** returns to the look you had before, up to 20 steps.
 * **Reset:** sets everything back to normal.
 * **Presets:** save your own looks, or start with one of the six included.
 * **Scanlines and noise:** an old TV look and film grain, also in the CLI (`--scanlines` and `--noise`).

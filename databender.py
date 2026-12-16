@@ -24,6 +24,7 @@ import re
 import threading
 import queue
 
+from core.active import EFFECTS, active_effects
 from core.filters import *
 from core.processor import apply_effects
 from core.preview import shrink, scale_config
@@ -31,6 +32,7 @@ from core.presets import BUILT_IN, load_presets, save_presets, random_settings
 
 MAX_VIDEO_MINUTES = 10
 WARNING_MINUTES = 10
+MAX_HISTORY = 20
 
 class databender:
     def __init__(self, root):
@@ -50,6 +52,8 @@ class databender:
         self.stop_processing = False
         self.info_window = None
         self.seed = random.getrandbits(32)
+        self.history = [] # earlier settings and seeds for the Back button
+        self.active = None
 
         self.preview_source = None # small copy of the opened file
         self.preview_scale = 1
@@ -109,6 +113,7 @@ class databender:
 
         for var in self.settings.values():
             var.trace_add("write", lambda *_: self.schedule_preview())
+        self.schedule_preview()
 
     def create_widgets(self):
         # ctk.set_default_color_theme("theme.json")
@@ -147,6 +152,9 @@ class databender:
         self.btn_random = ctk.CTkButton(action_frame, text="Randomize", width=100, corner_radius=6, command=self.randomize, height=40)
         self.btn_random.pack(side="left", padx=(0, 5))
 
+        self.btn_back = ctk.CTkButton(action_frame, text="Back", width=70, corner_radius=6, command=self.go_back, height=40, state="disabled")
+        self.btn_back.pack(side="left", padx=(0, 5))
+
         ctk.CTkButton(action_frame, text="Reset", width=70, corner_radius=6, command=self.reset_settings, height=40).pack(side="left", padx=(0, 5))
 
         self.btn_save = ctk.CTkButton(action_frame, text="Save as...",corner_radius=6, command=lambda: self.process(save=True), height=40)
@@ -175,6 +183,14 @@ class databender:
         ctk.CTkButton(preview_bar, text="New pattern", width=100, corner_radius=6, command=self.new_pattern).pack(side="right")
         self.btn_preview = ctk.CTkButton(preview_bar, text="Full size", width=80, corner_radius=6, command=lambda: self.process(save=False))
         self.btn_preview.pack(side="right", padx=(0, 5))
+
+        self.txt_active = ctk.CTkTextbox(preview_frame, height=48, wrap="word", fg_color="transparent", state="disabled", cursor="arrow")
+        self.txt_active.pack(side="bottom", fill="x", padx=5)
+        self.txt_active.tag_config("link", foreground="#5AA9E6")
+        self.txt_active.tag_bind("link", "<Enter>", lambda event: self.txt_active.configure(cursor="hand2"))
+        self.txt_active.tag_bind("link", "<Leave>", lambda event: self.txt_active.configure(cursor="arrow"))
+        for name, tab, _ in EFFECTS:
+            self.txt_active.tag_bind(name, "<Button-1>", lambda event, tab=tab: self.tabview.set(tab))
 
         self.preview_area = ctk.CTkFrame(preview_frame, fg_color="transparent")
         self.preview_area.pack(side="top", fill="both", expand=True, padx=10, pady=10)
@@ -543,6 +559,8 @@ class databender:
 
         add_text("Good to know", bold=True, size=15, pady=(15, 5))
         add_text("\u2022 New pattern changes only the random parts.\n"
+                 "\u2022 Back returns to the look you had before.\n"
+                 "\u2022 Click a name in the Active list to open its tab.\n"
                  "\u2022 Full size shows the exact result. The preview of a big photo can look a little different.\n"
                  f"\u2022 Videos can be up to {MAX_VIDEO_MINUTES} minutes long and are saved without sound.")
 
@@ -647,6 +665,7 @@ class databender:
         self.progress_bar.pack(fill="x", expand=True, pady=5)
         self.btn_preview.configure(state="disabled")
         self.btn_random.configure(state="disabled")
+        self.btn_back.configure(state="disabled")
         self.btn_save.configure(text="Stop", fg_color="red", hover_color="#8B1A1A")
 
         frame_count = 0
@@ -695,6 +714,7 @@ class databender:
         self.lbl_status.configure(text="")
         self.btn_preview.configure(state="normal")
         self.btn_random.configure(state="normal")
+        self.btn_back.configure(state="normal" if self.history else "disabled")
         self.btn_save.configure(text="Save as...", fg_color=ctk.ThemeManager.theme["CTkButton"]["fg_color"], hover_color=ctk.ThemeManager.theme["CTkButton"]["hover_color"], state="normal")
         self.progress_var.set(0)
         self.schedule_preview()
@@ -750,16 +770,19 @@ class databender:
 
     def update_preview(self):
         self.preview_pending = False
+        try:
+            config = self.build_config()
+        except (ValueError, tk.TclError):
+            return # a number is still being typed
+
+        self.show_active(active_effects(config))
+
         # a running video render uses the same random numbers
         if self.preview_source is None or self.btn_save.cget("text") == "Stop":
             return
 
         try:
-            config = scale_config(self.build_config(), self.preview_scale)
-        except (ValueError, tk.TclError):
-            return # a number is still being typed
-
-        try:
+            config = scale_config(config, self.preview_scale)
             np.random.seed(self.seed)
             self.preview_image = self.render(self.preview_source, config)
             self.lbl_status.configure(text="")
@@ -767,6 +790,20 @@ class databender:
             self.lbl_status.configure(text=f"Preview failed: {e}")
             return
         self.show_preview()
+
+    def show_active(self, names):
+        if names == self.active:
+            return
+
+        self.active = names
+        self.txt_active.configure(state="normal")
+        self.txt_active.delete("1.0", "end")
+        self.txt_active.insert("end", "Active: " if names else "No effects yet")
+        for i, name in enumerate(names):
+            if i > 0:
+                self.txt_active.insert("end", ", ")
+            self.txt_active.insert("end", name, ("link", name))
+        self.txt_active.configure(state="disabled")
 
     def show_preview(self, original=False):
         picture = self.preview_source if original else self.preview_image
@@ -790,17 +827,36 @@ class databender:
             if not (keep_roi and name.startswith("roi_")):
                 var.set(settings.get(name, self.defaults[name]))
 
+    def remember(self):
+        try:
+            config = self.build_config()
+        except (ValueError, tk.TclError):
+            return # nothing useful to go back to
+
+        self.history = [*self.history, (config, self.seed)][-MAX_HISTORY:]
+        self.btn_back.configure(state="normal")
+
+    def go_back(self):
+        config, self.seed = self.history.pop()
+        self.apply_settings(config, keep_roi=False)
+        self.var_preset.set(self.no_preset)
+        self.schedule_preview()
+        if not self.history:
+            self.btn_back.configure(state="disabled")
+
     def reset_settings(self):
+        self.remember()
         self.apply_settings({}, keep_roi=False)
         self.var_preset.set(self.no_preset)
 
     def randomize(self):
+        self.new_pattern()
         self.apply_settings(random_settings())
         self.var_preset.set(self.no_preset)
-        self.new_pattern()
 
     def new_pattern(self):
         # different random rows, blocks and noise with the same settings
+        self.remember()
         self.seed = random.getrandbits(32)
         self.schedule_preview()
 
@@ -808,6 +864,7 @@ class databender:
         self.cmb_preset.configure(values=[*BUILT_IN, *self.presets])
 
     def choose_preset(self, name):
+        self.remember()
         self.apply_settings(BUILT_IN.get(name) or self.presets[name])
 
     def save_preset(self):
