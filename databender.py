@@ -864,10 +864,6 @@ class databender:
             messagebox.showerror("Error", "Please enter valid numbers in all fields!")
             return
 
-        if config["min_block_size"] > config["max_block_size"]:
-            messagebox.showerror("Error", "Min Size cannot be larger than Max Size!")
-            return
-
         try:
             if save and self.is_video(self.image_path):
                 self.lbl_status.configure(text="Checking how long this will take...")
