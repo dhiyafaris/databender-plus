@@ -56,11 +56,13 @@ source venv/bin/activate  # On Windows: venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-4. Run the script:
+4. Run the script with your image or video and the effects you want:
 
 ```bash
-python databender_cli.py
+python databender_cli.py photo.png --scanlines 40 --noise 20 -o output
 ```
+
+To see all the options, run `python databender_cli.py --help`. To open the app instead, run `python databender.py`.
 
 ## Features and effects (for now)
 * **Region of Interest (ROI) mask:** Define a specific rectangular area by providing X, Y, width and height values to glitch only a targeted part of the image/video.
