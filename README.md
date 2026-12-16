@@ -79,6 +79,12 @@ To see all the options, run `python databender_cli.py --help`. To open the app i
 * **Scanlines:** Darkens every other line, like an old TV.
 * **Noise:** Adds film grain.
 
+## License
+Original databender: Copyright (C) 2026 [gfejer](https://github.com/gfejer)  
+Changes in databender plus: Copyright (C) 2026 [dhiyafaris](https://github.com/dhiyafaris)
+
+Licensed under the [GNU General Public License v3.0](LICENSE).
+
 ## Example images
 
 <p align="center">
