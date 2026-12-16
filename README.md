@@ -2,7 +2,14 @@
 a Python script that manipulates images and videos by converting them into NumPy arrays and directly editing pixel data to achieve unique glitch art effects.
 
 ## About this fork
-databender plus is an unofficial fork of [gfejer/databender](https://github.com/gfejer/databender), based on v1.3.4 with bug fixes added by [dhiyafaris](https://github.com/dhiyafaris) in December 2026. All credit for the app goes to the original author.
+databender plus is an unofficial fork of [gfejer/databender](https://github.com/gfejer/databender), based on v1.3.4 with new features and bug fixes added by [dhiyafaris](https://github.com/dhiyafaris) in December 2026. All credit for the app goes to the original author.
+
+What's new here:
+* **Randomize:** one click picks a random mix of effects.
+* **Reset:** sets everything back to normal.
+* **Presets:** save your own looks, or start with one of the five included.
+* **Scanlines and noise:** an old TV look and film grain, also in the CLI (`--scanlines` and `--noise`).
+* **Save what you see:** the saved file matches the last result you viewed.
 
 What's fixed here:
 * PNGs with transparency, grayscale and palette images work.
@@ -67,6 +74,8 @@ python databender_cli.py
 * **Pixel Sorting (lum / hue):** Reorders pixels within specific intervals based on their mathematical properties.
 * **Pixelation:** Reduces the image resolution by scaling it down and back up without smoothing, resulting in large, blocky pixels.
 * **JPEG Compression Glitch:** Degrades the image by forcing it through a low-quality JPEG compression algorithm in memory, simulating heavy digital artifacts, color banding, and macroblocking.
+* **Scanlines:** Darkens every other line, like an old TV.
+* **Noise:** Adds film grain.
 
 ## Example images
 
