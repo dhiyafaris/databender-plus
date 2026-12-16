@@ -5,6 +5,7 @@ a Python script that manipulates images and videos by converting them into NumPy
 databender plus is an unofficial fork of [gfejer/databender](https://github.com/gfejer/databender), based on v1.3.4 with new features and bug fixes added by [dhiyafaris](https://github.com/dhiyafaris) in December 2026. All credit for the app goes to the original author.
 
 What's new here:
+* **Live preview:** see every change right away, and hold the picture to compare it with the original.
 * **Randomize:** one click picks a random mix of effects.
 * **Reset:** sets everything back to normal.
 * **Presets:** save your own looks, or start with one of the five included.

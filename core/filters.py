@@ -78,7 +78,7 @@ def channel_swapping(data, mode):
         pass
     return data
 
-def warp(data, mode, val):
+def warp(data, mode, val, scale=1):
     # warping
     height = data.shape[0]
     val = float(val)
@@ -88,7 +88,7 @@ def warp(data, mode, val):
         if mode == "normal":
             data[i] = np.roll(data[i], int(i/divisor), axis=0)
         elif mode == "sin":
-            data[i] = np.roll(data[i], int(val * np.sin(i / 10.0)), axis=0)
+            data[i] = np.roll(data[i], int(val * np.sin(i / (10.0 * scale))), axis=0)
         else: 
             continue
     return data

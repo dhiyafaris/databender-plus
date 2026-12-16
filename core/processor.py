@@ -52,7 +52,7 @@ def apply_effects(data, config):
     # applying warp
     warp_mode = config.get("warp_mode", "none")
     if warp_mode != "none":
-        target_data = warp(target_data, warp_mode, config.get("warp_val", 0.0))
+        target_data = warp(target_data, warp_mode, config.get("warp_val", 0.0), config.get("scale", 1))
 
     # applying block displacement
     if config.get("do_blocks", False):

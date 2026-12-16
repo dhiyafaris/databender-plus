@@ -24,25 +24,31 @@ import queue
 
 from core.filters import *
 from core.processor import apply_effects
+from core.preview import shrink, scale_config
 from core.presets import BUILT_IN, load_presets, save_presets, random_settings
 
 class databender:
     def __init__(self, root):
-        self.version = "v1.3.5"
+        self.version = "v1.3.6"
         self.repo_url = "dhiyafaris/databender-plus"
         self.update_queue = queue.Queue()
 
         self.root = root
         self.root.title("databender plus")
 
-        self.root.minsize(550, 750)
-        self.root.geometry("550x750")
+        self.root.minsize(900, 750)
+        self.root.geometry("1100x750")
         self.root.resizable(True, True)
 
         self.image_path = None
         self.video_exts = [".mp4", ".avi", ".mov", ".mkv"]
         self.stop_processing = False
         self.seed = random.getrandbits(32)
+
+        self.preview_source = None # small copy of the opened file
+        self.preview_scale = 1
+        self.preview_image = None
+        self.preview_pending = False
 
         self.no_preset = "Choose a preset"
         try:
@@ -87,6 +93,9 @@ class databender:
         }
         self.defaults = {name: var.get() for name, var in self.settings.items()}
 
+        for var in self.settings.values():
+            var.trace_add("write", lambda *_: self.schedule_preview())
+
     def create_widgets(self):
         # ctk.set_default_color_theme("theme.json")
         # ==========================================
@@ -127,7 +136,7 @@ class databender:
 
         ctk.CTkButton(action_frame, text="Reset", width=70, corner_radius=6, command=self.reset_settings, height=40).pack(side="left", padx=(0, 5))
 
-        self.btn_preview = ctk.CTkButton(action_frame, text="Process and View",corner_radius=6, command=lambda: self.process(save=False), height=40)
+        self.btn_preview = ctk.CTkButton(action_frame, text="View full size",corner_radius=6, command=lambda: self.process(save=False), height=40)
         self.btn_preview.pack(side="left", fill="x", expand=True, padx=(0, 5))
 
         self.btn_save = ctk.CTkButton(action_frame, text="Save as...",corner_radius=6, command=lambda: self.process(save=True), height=40)
@@ -136,8 +145,34 @@ class databender:
         # ==========================================
         #               3. Tab View
         # ==========================================
-        self.tabview = ctk.CTkTabview(self.root, fg_color="transparent")
-        self.tabview.pack(side="top", fill="both", expand=True, padx=10, pady=5)
+        content_frame = ctk.CTkFrame(self.root, fg_color="transparent")
+        content_frame.pack(side="top", fill="both", expand=True, padx=10, pady=5)
+
+        controls_frame = ctk.CTkFrame(content_frame, width=530, fg_color="transparent")
+        controls_frame.pack(side="left", fill="y")
+        controls_frame.pack_propagate(False) # keeps the extra space for the preview
+
+        self.tabview = ctk.CTkTabview(controls_frame, fg_color="transparent")
+        self.tabview.pack(fill="both", expand=True)
+
+        # Live Preview
+        preview_frame = ctk.CTkFrame(content_frame, border_width=2, border_color="#555555", corner_radius=6)
+        preview_frame.pack(side="right", fill="both", expand=True, padx=(10, 0), pady=(18, 0))
+
+        preview_bar = ctk.CTkFrame(preview_frame, fg_color="transparent")
+        preview_bar.pack(side="bottom", fill="x", padx=10, pady=(0, 10))
+        ctk.CTkLabel(preview_bar, text="Hold the picture to see the original").pack(side="left")
+        ctk.CTkButton(preview_bar, text="New pattern", width=100, corner_radius=6, command=self.new_pattern).pack(side="right")
+
+        self.preview_area = ctk.CTkFrame(preview_frame, fg_color="transparent")
+        self.preview_area.pack(side="top", fill="both", expand=True, padx=10, pady=10)
+        self.preview_area.pack_propagate(False)
+        self.preview_area.bind("<Configure>", lambda event: self.show_preview())
+
+        self.lbl_preview = ctk.CTkLabel(self.preview_area, text="Upload a file to see the live preview")
+        self.lbl_preview.pack(expand=True)
+        self.lbl_preview.bind("<ButtonPress-1>", lambda event: self.show_preview(original=True))
+        self.lbl_preview.bind("<ButtonRelease-1>", lambda event: self.show_preview())
 
         tab_gen = self.tabview.add("General")
         tab_col = self.tabview.add("Colors")
@@ -482,18 +517,12 @@ class databender:
         if filepath:
             self.image_path = filepath
             self.lbl_file.configure(text=os.path.basename(filepath))
-            ext = os.path.splitext(filepath)[1].lower()
-        
+
             try:
-                if ext in self.video_exts:
-                    reader = imageio.get_reader(filepath)
-                    meta = reader.get_meta_data()
-                    w, h = meta["size"]
-                    reader.close()
-                else:
-                    with Image.open(filepath) as img:
-                        w, h = ImageOps.exif_transpose(img).size
-                
+                picture = self.load_picture()
+                w, h = picture.size
+                self.preview_source, self.preview_scale = shrink(picture)
+
                 self.var_info_x.set(f"X: {w}")
                 self.var_info_y.set(f"Y: {h}")
 
@@ -503,8 +532,12 @@ class databender:
                 self.var_roi_x.set(0)
                 self.var_roi_y.set(0)
 
+                self.schedule_preview()
+
             except Exception as e:
-                messagebox.showerror("Error", f"Failed to read image dimensions:\n{str(e)}")
+                self.preview_source = self.preview_image = None
+                self.lbl_preview.configure(text="No preview for this file", image="")
+                messagebox.showerror("Error", f"Failed to open the file:\n{str(e)}")
 
     def process_video_render(self, input_path, save_path, config):
         self.stop_processing = False
@@ -526,6 +559,7 @@ class databender:
         self.btn_save.configure(text="Stop", fg_color="red", hover_color="#8B1A1A")
 
         frame_count = 0
+        np.random.seed(self.seed) # same random result as the live preview
         try:
             for frame in reader:
                 if self.stop_processing:
@@ -569,6 +603,56 @@ class databender:
         self.btn_random.configure(state="normal")
         self.btn_save.configure(text="Save as...", fg_color=ctk.ThemeManager.theme["CTkButton"]["fg_color"], hover_color=ctk.ThemeManager.theme["CTkButton"]["hover_color"], state="normal")
         self.progress_var.set(0)
+        self.schedule_preview()
+
+    def load_picture(self):
+        # the image, or the first frame of the video
+        if os.path.splitext(self.image_path)[1].lower() in self.video_exts:
+            with imageio.get_reader(self.image_path) as reader:
+                return Image.fromarray(np.asarray(reader.get_data(0)))
+
+        with Image.open(self.image_path) as img:
+            return ImageOps.exif_transpose(img).convert("RGB")
+
+    def render(self, picture, config):
+        data = apply_effects(np.array(picture, dtype=np.int32), config)
+        return Image.fromarray((data % 256).astype(np.uint8))
+
+    def schedule_preview(self):
+        # several changes at once only need one update
+        if not self.preview_pending:
+            self.preview_pending = True
+            self.root.after(30, self.update_preview)
+
+    def update_preview(self):
+        self.preview_pending = False
+        # a running video render uses the same random numbers
+        if self.preview_source is None or self.btn_save.cget("text") == "Stop":
+            return
+
+        try:
+            config = scale_config(self.build_config(), self.preview_scale)
+        except (ValueError, tk.TclError):
+            return # a number is still being typed
+
+        try:
+            np.random.seed(self.seed)
+            self.preview_image = self.render(self.preview_source, config)
+            self.lbl_status.configure(text="")
+        except Exception as e:
+            self.lbl_status.configure(text=f"Preview failed: {e}")
+            return
+        self.show_preview()
+
+    def show_preview(self, original=False):
+        picture = self.preview_source if original else self.preview_image
+        if picture is None:
+            return
+
+        scaling = ctk.ScalingTracker.get_widget_scaling(self.preview_area)
+        fit = min(self.preview_area.winfo_width() / picture.width, self.preview_area.winfo_height() / picture.height)
+        size = (max(1, int(picture.width * fit / scaling)), max(1, int(picture.height * fit / scaling)))
+        self.lbl_preview.configure(text="", image=ctk.CTkImage(picture, size=size))
 
     def build_config(self):
         config = {name: var.get() for name, var in self.settings.items()}
@@ -589,8 +673,12 @@ class databender:
     def randomize(self):
         self.apply_settings(random_settings())
         self.var_preset.set(self.no_preset)
-        if self.image_path:
-            self.process(save=False)
+        self.new_pattern()
+
+    def new_pattern(self):
+        # different random rows, blocks and noise with the same settings
+        self.seed = random.getrandbits(32)
+        self.schedule_preview()
 
     def refresh_presets(self):
         self.cmb_preset.configure(values=[*BUILT_IN, *self.presets])
@@ -659,65 +747,33 @@ class databender:
         ext = os.path.splitext(self.image_path)[1].lower()
         is_video = ext in self.video_exts
 
-        # viewing picks a new random result, saving repeats the last viewed one
-        if not save:
-            self.seed = random.getrandbits(32)
-        np.random.seed(self.seed)
-
         try:
-            if is_video:
-                if save:
-                    save_path = filedialog.asksaveasfilename(
-                        defaultextension=".mp4", 
-                        filetypes=[("MP4 Video", "*.mp4")]
-                    )
-                    if save_path:
-                        self.process_video_render(self.image_path, save_path, config)
-                else:
-                    self.lbl_status.configure(text="Generating frame preview...")
-                    self.root.update()
-                    
-                    try:
-                        reader = imageio.get_reader(self.image_path)
-                        frame = reader.get_data(0)
-                        reader.close()
-                        
-                        data = np.array(frame, dtype=np.int32)
-                        data = apply_effects(data, config)
-                        final_data = (data % 256).astype(np.uint8)
-                        imgout = Image.fromarray(final_data, "RGB")
-                        imgout.show()
+            if is_video and save:
+                save_path = filedialog.asksaveasfilename(
+                    defaultextension=".mp4", 
+                    filetypes=[("MP4 Video", "*.mp4")]
+                )
+                if save_path:
+                    self.process_video_render(self.image_path, save_path, config)
+                return
 
-                    except Exception as e:
-                        messagebox.showerror("Error", f"Failed to preview video frame:\n{e}")
-                    
-                    self.lbl_status.configure(text="")
+            self.lbl_status.configure(text="Processing image...")
+            self.root.update_idletasks()
+            picture = self.load_picture()
+            np.random.seed(self.seed) # same random result as the live preview
+            imgout = self.render(picture, config)
+            self.lbl_status.configure(text="")
 
+            if save:
+                save_path = filedialog.asksaveasfilename(
+                    defaultextension=".png", 
+                    filetypes=[("PNG file", "*.png"), ("JPEG file", "*.jpg")]
+                )
+                if save_path:
+                    imgout.save(save_path)
+                    messagebox.showinfo("Success", f"Image successfully saved:\n{save_path}")
             else:
-                self.lbl_status.configure(text="Processing image...")
-                self.root.update()
-
-                imgin = Image.open(self.image_path)
-                imgin.load()
-                data = np.asarray(ImageOps.exif_transpose(imgin).convert("RGB"), dtype="int32")
-
-                data = apply_effects(data, config)
-
-                final_data = (data % 256).astype(np.uint8)
-                imgout = Image.fromarray(final_data, "RGB")
-
-                self.lbl_status.configure(text="")
-
-                if save:
-                    save_path = filedialog.asksaveasfilename(
-                        defaultextension=".png", 
-                        filetypes=[("PNG file", "*.png"), ("JPEG file", "*.jpg")]
-                    )
-                    if save_path:
-                        imgout.save(save_path)
-                        messagebox.showinfo("Success", f"Image successfully saved:\n{save_path}")
-                else:
-                    imgout.show()
+                imgout.show()
 
         except Exception as e:
             self.reset_controls()
