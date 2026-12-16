@@ -106,27 +106,24 @@ def block_displacement(data, num_blocks, min_block_size, max_block_size, shift_a
         return data
     safe_min_size = max(1, min(min_block_size, safe_max_size))
 
-    if fixed_mode:
-        np.random.seed(24)
+    # fixed mode repeats the same blocks on every frame
+    rng = np.random.RandomState(24) if fixed_mode else np.random
 
     for i in range(num_blocks):
-        bw = np.random.randint(safe_min_size, safe_max_size + 1)
-        bh = np.random.randint(safe_min_size, safe_max_size + 1)
+        bw = rng.randint(safe_min_size, safe_max_size + 1)
+        bh = rng.randint(safe_min_size, safe_max_size + 1)
 
-        src_x = np.random.randint(0, width - bw)
-        src_y = np.random.randint(0, height - bh)
+        src_x = rng.randint(0, width - bw)
+        src_y = rng.randint(0, height - bh)
 
-        shift_x = np.random.randint(-shift_amount, shift_amount + 1)
-        shift_y = np.random.randint(-shift_amount, shift_amount + 1)
+        shift_x = rng.randint(-shift_amount, shift_amount + 1)
+        shift_y = rng.randint(-shift_amount, shift_amount + 1)
 
         dst_x = np.clip(src_x + shift_x, 0, width - bw)
         dst_y = np.clip(src_y + shift_y, 0, height - bh)
 
         block = data[src_y:src_y+bh, src_x:src_x+bw].copy()
         data[dst_y:dst_y+bh, dst_x:dst_x+bw] = block
-
-    if fixed_mode:
-        np.random.seed()
 
     return data
 

@@ -8,6 +8,7 @@ from PIL import Image, ImageOps
 
 # for processing video
 import os
+import random
 import imageio
 
 # for update functions
@@ -40,6 +41,7 @@ class databender:
         self.image_path = None
         self.video_exts = [".mp4", ".avi", ".mov", ".mkv"]
         self.stop_processing = False
+        self.seed = random.getrandbits(32)
 
         self.create_widgets()
 
@@ -567,6 +569,11 @@ class databender:
 
         ext = os.path.splitext(self.image_path)[1].lower()
         is_video = ext in self.video_exts
+
+        # viewing picks a new random result, saving repeats the last viewed one
+        if not save:
+            self.seed = random.getrandbits(32)
+        np.random.seed(self.seed)
 
         try:
             if is_video:
