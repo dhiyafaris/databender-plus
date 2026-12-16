@@ -393,6 +393,8 @@ class databender:
         compression_frame = ctk.CTkFrame(tab_artif, border_width=2, border_color="#555555", corner_radius=6)
         compression_frame.pack(fill="x")
 
+        compression_frame.columnconfigure(1, weight=1)
+
         ctk.CTkLabel(compression_frame, text="Value:").grid(row=0, column=0, sticky="e", padx=10, pady=10)
         self.var_jpeg_compression_amount = tk.IntVar(value=0)
         ctk.CTkSlider(compression_frame, from_=0, to=100, variable=self.var_jpeg_compression_amount, command=lambda v: self.var_jpeg_compression_amount.set(int(float(v)))).grid(row=0, column=1, sticky="ew", padx=10)
