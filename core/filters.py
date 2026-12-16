@@ -170,6 +170,25 @@ def v_flip(data):
     data = np.flipud(data)
     return data
 
+def scanlines(data, amount):
+    # darken every other line, like an old TV
+    if amount <= 0:
+        return data
+
+    data = data % 256
+    thickness = max(1, round(data.shape[0] / 480)) # so the lines stay visible on big images
+    dark_rows = (np.arange(data.shape[0]) // thickness) % 2 == 1
+    data[dark_rows] = data[dark_rows] * (100 - min(amount, 100)) // 100
+    return data
+
+def noise(data, amount):
+    # film grain
+    if amount <= 0:
+        return data
+
+    grain = np.random.normal(0, min(amount, 100), (*data.shape[:2], 1))
+    return np.clip(data % 256 + grain, 0, 255).astype(data.dtype)
+
 def jpeg_compression(data, amount):
     # jpeg compression
     if amount <= 0:

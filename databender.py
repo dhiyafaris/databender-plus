@@ -333,6 +333,25 @@ class databender:
         ctk.CTkSlider(compression_frame, from_=0, to=100, variable=self.var_jpeg_compression_amount, command=lambda v: self.var_jpeg_compression_amount.set(int(float(v)))).grid(row=0, column=1, sticky="ew", padx=10)
         ctk.CTkEntry(compression_frame, textvariable=self.var_jpeg_compression_amount, width=50).grid(row=0, column=2, sticky="w", padx=10)
 
+        # Scanlines and Noise
+        screen_title_lbl = ctk.CTkLabel(tab_artif, text="Scanlines and Noise", font=ctk.CTkFont(weight="bold"))
+        screen_title_lbl.pack(anchor="w", padx=5, pady=(10, 2))
+
+        screen_frame = ctk.CTkFrame(tab_artif, border_width=2, border_color="#555555", corner_radius=6)
+        screen_frame.pack(fill="x")
+
+        screen_frame.columnconfigure(1, weight=1)
+
+        ctk.CTkLabel(screen_frame, text="Scanlines:").grid(row=0, column=0, sticky="e", padx=10, pady=(10, 5))
+        self.var_scanlines_amount = tk.IntVar(value=0)
+        ctk.CTkSlider(screen_frame, from_=0, to=100, variable=self.var_scanlines_amount, command=lambda v: self.var_scanlines_amount.set(int(float(v)))).grid(row=0, column=1, sticky="ew", padx=10, pady=(10, 5))
+        ctk.CTkEntry(screen_frame, textvariable=self.var_scanlines_amount, width=50).grid(row=0, column=2, sticky="w", padx=10, pady=(10, 5))
+
+        ctk.CTkLabel(screen_frame, text="Noise:").grid(row=1, column=0, sticky="e", padx=10, pady=(5, 10))
+        self.var_noise_amount = tk.IntVar(value=0)
+        ctk.CTkSlider(screen_frame, from_=0, to=100, variable=self.var_noise_amount, command=lambda v: self.var_noise_amount.set(int(float(v)))).grid(row=1, column=1, sticky="ew", padx=10, pady=(5, 10))
+        ctk.CTkEntry(screen_frame, textvariable=self.var_noise_amount, width=50).grid(row=1, column=2, sticky="w", padx=10, pady=(5, 10))
+
     def start_update_check(self):
         self.btn_update.configure(state="disabled", text="Checking...")
         threading.Thread(target=self.check_for_updates, daemon=True).start()
@@ -521,7 +540,10 @@ class databender:
 
             "xor_glitch_value": self.var_xor_glitch_value.get(),
 
-            "compression_amount": self.var_jpeg_compression_amount.get()
+            "compression_amount": self.var_jpeg_compression_amount.get(),
+
+            "scanlines_amount": self.var_scanlines_amount.get(),
+            "noise_amount": self.var_noise_amount.get()
         }
 
     def process(self, save=False):

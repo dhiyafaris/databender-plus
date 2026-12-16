@@ -44,6 +44,10 @@ def parse_arguments():
     warp_group = parser.add_argument_group("Warping")
     warp_group.add_argument("--warp", nargs=2, help="Warping mode (options: normal, sin) and intensity (for normal mode 1-20).", metavar=("MODE", "VAL"))
 
+    screen_group = parser.add_argument_group("Scanlines and Noise")
+    screen_group.add_argument("--scanlines", type=int, default=0, help="Strength of the dark TV lines. (0-100)", metavar="AMOUNT")
+    screen_group.add_argument("--noise", type=int, default=0, help="Amount of film grain. (0-100)", metavar="AMOUNT")
+
     parser.add_argument("-o", "--out-dir", type=str, required=False, help="Output directory to save files. If omitted, images/video will just be displayed.", metavar="DIR")
 
     args = parser.parse_args()
@@ -54,6 +58,9 @@ def parse_arguments():
 
     if args.num > 0 and (args.max_size < 1 or args.min_size > args.max_size):
         parser.error("--max-size must be at least 1 and not smaller than --min-size")
+
+    if not 0 <= args.scanlines <= 100 or not 0 <= args.noise <= 100:
+        parser.error("--scanlines and --noise must be between 0 and 100")
 
     if args.probability is None:
         args.probability = 0.2
@@ -84,7 +91,10 @@ def build_config(args):
         "min_block_size": args.min_size, 
         "max_block_size": args.max_size,
         "shift_amount": args.max_shift,
-        "fixed_mode": args.fix
+        "fixed_mode": args.fix,
+
+        "scanlines_amount": args.scanlines,
+        "noise_amount": args.noise
     }
 
     # ROI

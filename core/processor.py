@@ -73,6 +73,10 @@ def apply_effects(data, config):
     if comp_value > 0:
         target_data = jpeg_compression(target_data, comp_value)
 
+    # applying scanlines and noise
+    target_data = scanlines(target_data, config.get("scanlines_amount", 0))
+    target_data = noise(target_data, config.get("noise_amount", 0))
+
     # placing the ROI back
     if roi_mode == "inside":
         data[ry:ry+rh, rx:rx+rw] = target_data
